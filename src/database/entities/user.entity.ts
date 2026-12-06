@@ -22,7 +22,7 @@ export class User {
   @Column({ length: 255 })
   email: string;
 
-  @Column({ name: 'password_hash', length: 255 })
+  @Column({ name: 'password_hash', length: 255, select: false })
   passwordHash: string;
 
   @Column({ length: 255 })
