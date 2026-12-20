@@ -44,7 +44,69 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
-## Run tests
+## Environment configuration
+
+Copy the example file and fill in real local values:
+
+```bash
+$ cp .env.example .env   # never commit .env
+```
+
+`ConfigModule` validates the environment at boot (`src/config/env.validation.ts`). Required
+variables: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `REDIS_HOST`,
+`REDIS_PORT` and `JWT_SECRET`. `JWT_SECRET` must be at least 32 characters; generate one with:
+
+```bash
+$ openssl rand -hex 32
+```
+
+`JWT_EXPIRES_IN` defaults to `1h` and `PORT` to `4000`. The app refuses to start when a
+required variable is missing or invalid, and the error names the variable without printing
+its value. The `SEED_*_EMAIL` / `SEED_*_PASSWORD` values are local inputs for the demo-user
+seed script; `.env.example` contains placeholders only and real credentials are never
+committed.
+
+## Local infrastructure
+
+Postgres and Redis run via Docker Compose. With `.env` configured, start the services:
+
+```bash
+$ docker compose up -d
+$ docker compose ps      # both services should report "healthy"
+```
+
+Database migrations:
+
+```bash
+$ npm run migration:run
+```
+
+Seeding demo users:
+
+```bash
+$ npm run seed
+```
+
+This builds the app and runs `src/database/seeds/seed-demo-users.ts`. It creates (or resets, on re-run) three demo users:
+
+| email               | role     | password source          |
+| ------------------- | -------- | ------------------------ |
+| `admin@test.com`    | ADMIN    | `SEED_ADMIN_PASSWORD`    |
+| `reviewer@test.com` | REVIEWER | `SEED_REVIEWER_PASSWORD` |
+| `sales@test.com`    | SALES    | `SEED_SALES_PASSWORD`    |
+
+The seed reads `SEED_*_EMAIL` and `SEED_*_PASSWORD` from `.env` (emails are
+identifiers, not secrets; passwords are 12–72 chars each, hashed with bcryptjs
+at cost 10) and upserts by `email`, so running it twice produces exactly three
+rows with no duplicates. Emails and passwords must be set locally and are never
+committed. `.env.example` contains `replace-me` placeholders only, and `.env` is
+gitignored — there are no committed credentials in this repo.
+
+Unit and e2e tests run on **Node 26.14.0** (see `.nvmrc`). Node 22.22.1 with the Nest 12
+ESM packages and `ts-jest` fails with `Must use import to load ES Module`, so the pinned
+runtime was moved to Node 26 and `ts-jest` upgraded to v29 (Jest 30 compatible). The
+`--experimental-vm-modules` flag in the test scripts is required for the ESM `@nestjs/*`
+packages.
 
 ```bash
 # unit tests
