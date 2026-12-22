@@ -8,12 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiException } from '../errors/api.exception';
-
-export interface ErrorResponseBody {
-  statusCode: number;
-  message: string | string[];
-  errorCode: string;
-}
+import { ApiErrorResponseDto } from '../dto/api-response.dto';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter<unknown> {
@@ -47,7 +42,7 @@ export class AllExceptionsFilter implements ExceptionFilter<unknown> {
     // (including Authorization), so secrets cannot leak into logs.
     this.logger.log(`${request.method} ${request.url} ${statusCode}`);
 
-    const body: ErrorResponseBody = { statusCode, message, errorCode };
+    const body: ApiErrorResponseDto = { statusCode, message, errorCode };
     response.status(statusCode).json(body);
   }
 
