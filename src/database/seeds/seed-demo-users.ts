@@ -3,66 +3,66 @@ import { AppDataSource } from '../data-source';
 import { User, UserRole } from '../entities/user.entity';
 import { hashPassword } from '../../common/security/password';
 
-const SEED_PASSWORD_ENV_VARS = {
-  ADMIN: 'SEED_ADMIN_PASSWORD',
-  REVIEWER: 'SEED_REVIEWER_PASSWORD',
-  SALES: 'SEED_SALES_PASSWORD',
-} as const;
+export interface SeedUser {
+  name: string;
+  role: UserRole;
+  emailEnvVar: string;
+  passwordEnvVar: string;
+}
 
-const SEED_EMAIL_ENV_VARS = {
-  ADMIN: 'SEED_ADMIN_EMAIL',
-  REVIEWER: 'SEED_REVIEWER_EMAIL',
-  SALES: 'SEED_SALES_EMAIL',
-} as const;
-
-const SEED_ROLES = {
-  ADMIN: UserRole.ADMIN,
-  REVIEWER: UserRole.REVIEWER,
-  SALES: UserRole.SALES,
-} as const;
+const DEMO_USERS: readonly SeedUser[] = [
+  {
+    name: 'Admin',
+    role: UserRole.ADMIN,
+    emailEnvVar: 'SEED_ADMIN_EMAIL',
+    passwordEnvVar: 'SEED_ADMIN_PASSWORD',
+  },
+  {
+    name: 'Reviewer',
+    role: UserRole.REVIEWER,
+    emailEnvVar: 'SEED_REVIEWER_EMAIL',
+    passwordEnvVar: 'SEED_REVIEWER_PASSWORD',
+  },
+  {
+    name: 'Sales',
+    role: UserRole.SALES,
+    emailEnvVar: 'SEED_SALES_EMAIL',
+    passwordEnvVar: 'SEED_SALES_PASSWORD',
+  },
+];
 
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 72;
 const BCRYPT_ROUNDS = 10;
 
 /**
- * Seed (or reset) the three demo users by email. Idempotent: running twice
- * yields exactly three rows because it upserts on `email`. Passwords are reset
- * on every run — intentional for demo data, documented in README.
+ * Seed (or reset) demo users by email. Idempotent: running twice yields one
+ * row per user because it upserts on `email`. Passwords are reset on every
+ * run — intentional for demo data, documented in README.
  *
- * Reads SEED_*_EMAIL and SEED_*_PASSWORD from the environment (never from git).
- * Exits non-zero with a clear message when any is missing or invalid.
+ * Reads each user's *_EMAIL and *_PASSWORD env vars from the environment
+ * (never from git). Exits non-zero with a clear message when any is missing
+ * or invalid.
  */
-async function main() {
+async function seedDemoUsers(seedUsers: readonly SeedUser[]) {
   await AppDataSource.initialize();
 
   try {
-    const passwords = readSeedPasswords();
-    const emails = readSeedEmails();
+    const passwords = readSeedPasswords(seedUsers);
+    const emails = readSeedEmails(seedUsers);
 
-    const users = [
-      {
-        email: emails.ADMIN,
-        name: 'Admin',
-        role: SEED_ROLES.ADMIN,
-        passwordHash: await hashPassword(passwords.ADMIN, BCRYPT_ROUNDS),
+    const users = await Promise.all(
+      seedUsers.map(async (seedUser) => ({
+        email: emails[seedUser.emailEnvVar],
+        name: seedUser.name,
+        role: seedUser.role,
+        passwordHash: await hashPassword(
+          passwords[seedUser.passwordEnvVar],
+          BCRYPT_ROUNDS,
+        ),
         isActive: true,
-      },
-      {
-        email: emails.REVIEWER,
-        name: 'Reviewer',
-        role: SEED_ROLES.REVIEWER,
-        passwordHash: await hashPassword(passwords.REVIEWER, BCRYPT_ROUNDS),
-        isActive: true,
-      },
-      {
-        email: emails.SALES,
-        name: 'Sales',
-        role: SEED_ROLES.SALES,
-        passwordHash: await hashPassword(passwords.SALES, BCRYPT_ROUNDS),
-        isActive: true,
-      },
-    ];
+      })),
+    );
 
     const userRepository = AppDataSource.getRepository(User);
     await userRepository.upsert(users, ['email']);
@@ -75,12 +75,21 @@ async function main() {
   }
 }
 
-function readSeedPasswords() {
+export function runSeed(seedUsers: readonly SeedUser[]) {
+  void seedDemoUsers(seedUsers).catch((error) => {
+    console.error(
+      `Seed failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    process.exit(1);
+  });
+}
+
+function readSeedPasswords(seedUsers: readonly SeedUser[]) {
   const passwords: Record<string, string> = {};
   const missing: string[] = [];
   const invalid: string[] = [];
 
-  for (const [role, envVar] of Object.entries(SEED_PASSWORD_ENV_VARS)) {
+  for (const { passwordEnvVar: envVar } of seedUsers) {
     const value = process.env[envVar];
     if (!value || value.trim().length === 0) {
       missing.push(envVar);
@@ -95,7 +104,7 @@ function readSeedPasswords() {
       );
       continue;
     }
-    passwords[role] = value;
+    passwords[envVar] = value;
   }
 
   const problems = [
@@ -109,19 +118,15 @@ function readSeedPasswords() {
     process.exit(1);
   }
 
-  return passwords as {
-    ADMIN: string;
-    REVIEWER: string;
-    SALES: string;
-  };
+  return passwords;
 }
 
-function readSeedEmails() {
+function readSeedEmails(seedUsers: readonly SeedUser[]) {
   const emails: Record<string, string> = {};
   const missing: string[] = [];
   const invalid: string[] = [];
 
-  for (const [role, envVar] of Object.entries(SEED_EMAIL_ENV_VARS)) {
+  for (const { emailEnvVar: envVar } of seedUsers) {
     const value = process.env[envVar];
     if (!value || value.trim().length === 0) {
       missing.push(envVar);
@@ -133,7 +138,7 @@ function readSeedEmails() {
       invalid.push(`${envVar} (not a valid email)`);
       continue;
     }
-    emails[role] = value.trim().toLowerCase();
+    emails[envVar] = value.trim().toLowerCase();
   }
 
   const problems = [
@@ -147,16 +152,9 @@ function readSeedEmails() {
     process.exit(1);
   }
 
-  return emails as {
-    ADMIN: string;
-    REVIEWER: string;
-    SALES: string;
-  };
+  return emails;
 }
 
-void main().catch((error) => {
-  console.error(
-    `Seed failed: ${error instanceof Error ? error.message : String(error)}`,
-  );
-  process.exit(1);
-});
+if (require.main === module) {
+  runSeed(DEMO_USERS);
+}

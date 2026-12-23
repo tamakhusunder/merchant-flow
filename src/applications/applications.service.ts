@@ -76,12 +76,12 @@ export class ApplicationsService {
       throw new NotFoundException('Application not found');
     }
 
-    const policy2 = new this.applicationPolicyClass(actor);
+    const policy = new this.applicationPolicyClass(actor);
     const ownership = {
       createdById: app.createdBy?.id ?? null,
       assignedReviewerId: app.assignedReviewer?.id ?? null,
     };
-    policy2.assertCanRead(ownership);
+    policy.assertCanRead(ownership);
 
     return toApplicationResponse(app);
   }
