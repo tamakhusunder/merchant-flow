@@ -102,6 +102,16 @@ rows with no duplicates. Emails and passwords must be set locally and are never
 committed. `.env.example` contains `replace-me` placeholders only, and `.env` is
 gitignored — there are no committed credentials in this repo.
 
+A second set of demo users is seeded by `npm run seed:2` (`src/database/seeds/seed-demo-users-2.ts`):
+
+| email                | role     | password source            |
+| -------------------- | -------- | -------------------------- |
+| `admin2@test.com`    | ADMIN    | `SEED_ADMIN_PASSWORD_2`    |
+| `reviewer2@test.com` | REVIEWER | `SEED_REVIEWER_PASSWORD_2` |
+| `sales2@test.com`    | SALES    | `SEED_SALES_PASSWORD_2`    |
+
+It reads the `_2` env vars and upserts by `email` the same way.
+
 Unit and e2e tests run on **Node 26.14.0** (see `.nvmrc`). Node 22.22.1 with the Nest 12
 ESM packages and `ts-jest` fails with `Must use import to load ES Module`, so the pinned
 runtime was moved to Node 26 and `ts-jest` upgraded to v29 (Jest 30 compatible). The

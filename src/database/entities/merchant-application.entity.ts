@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -25,6 +26,9 @@ export enum ApplicationDecision {
   NEEDS_INFO = 'NEEDS_INFO',
 }
 
+@Index('idx_merchant_applications_status_created_at', ['status', 'createdAt'])
+@Index('idx_merchant_applications_created_by_status', ['createdBy', 'status'])
+@Index('idx_merchant_applications_assigned_reviewer_id', ['assignedReviewer'])
 @Entity('merchant_applications')
 @Check(
   'ck_merchant_applications_decision_reason',

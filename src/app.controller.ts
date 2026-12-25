@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { ApiOkResponse } from '@nestjs/swagger';
 import { AppService } from './app.service';
 import { Public } from './auth/decorators/public.decorator';
 
@@ -8,6 +9,13 @@ export class AppController {
 
   @Public()
   @Get()
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      properties: { data: { type: 'string', example: 'Hello World!' } },
+      required: ['data'],
+    },
+  })
   getHello(): string {
     return this.appService.getHello();
   }
