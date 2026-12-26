@@ -23,6 +23,7 @@ import { DecisionDto } from './dto/decision.dto';
 import { ApplicationResponseDto } from './dto/application-response.dto';
 import { toApplicationResponse } from './mappers/application-response.mapper';
 import { ApplicationsRepository } from './applications.repository';
+import { RiskService } from '../risk/risk.service';
 import {
   assertEditable,
   assertTransition,
@@ -37,6 +38,7 @@ export class ApplicationsService {
       actor: Actor,
     ) => ApplicationPolicy,
     private readonly usersService: UsersService,
+    private readonly riskService: RiskService,
   ) {}
 
   async create(
@@ -133,9 +135,11 @@ export class ApplicationsService {
       );
     }
 
+    let submittedVersion: number | undefined;
+
     const updated = await this.appRepository.mutateLocked(
       id,
-      (app) => {
+      async (app, manager) => {
         // SALES: already scoped by owner at lock time; belt-and-suspenders check.
         if (actor.role === UserRole.SALES && app.createdBy?.id !== actor.sub) {
           throw new ForbiddenException('Forbidden');
@@ -155,6 +159,12 @@ export class ApplicationsService {
           assertTransition(app.status, dto.status);
           if (dto.status === ApplicationStatus.SUBMITTED) {
             app.submissionVersion += 1;
+            await this.riskService.createPendingReview(
+              app.id,
+              app.submissionVersion,
+              manager,
+            );
+            submittedVersion = app.submissionVersion;
           }
           app.status = dto.status;
         }
@@ -177,6 +187,10 @@ export class ApplicationsService {
         throw new ForbiddenException('Forbidden');
       }
       throw new NotFoundException('Application not found');
+    }
+
+    if (submittedVersion !== undefined) {
+      await this.riskService.enqueueReview(id, submittedVersion);
     }
 
     return toApplicationResponse(updated);

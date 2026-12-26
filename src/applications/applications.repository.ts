@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, DeepPartial, FindOptionsWhere, Repository } from 'typeorm';
+import {
+  DataSource,
+  DeepPartial,
+  EntityManager,
+  FindOptionsWhere,
+  Repository,
+} from 'typeorm';
 import {
   MerchantApplication,
   ApplicationStatus,
@@ -64,7 +70,10 @@ export class ApplicationsRepository {
 
   async mutateLocked(
     id: string,
-    mutate: (app: MerchantApplication) => void | Promise<void>,
+    mutate: (
+      app: MerchantApplication,
+      manager: EntityManager,
+    ) => void | Promise<void>,
     createdById?: string,
   ): Promise<MerchantApplication | null> {
     return this.dataSource.transaction(async (manager) => {
@@ -91,7 +100,7 @@ export class ApplicationsRepository {
         return null;
       }
 
-      await mutate(app);
+      await mutate(app, manager);
       await manager.save(app);
 
       return manager.findOne(MerchantApplication, {
