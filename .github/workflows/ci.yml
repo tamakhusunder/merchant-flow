@@ -62,6 +62,12 @@ jobs:
       REDIS_PORT: 6379
       JWT_SECRET: ci-only-test-secret-not-for-production-min-32-chars
       JWT_EXPIRES_IN: 1h
+      SEED_ADMIN_EMAIL: ${{ vars.SEED_ADMIN_EMAIL }}
+      SEED_REVIEWER_EMAIL: ${{ vars.SEED_REVIEWER_EMAIL }}
+      SEED_SALES_EMAIL: ${{ vars.SEED_SALES_EMAIL }}
+      SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+      SEED_REVIEWER_PASSWORD: ${{ secrets.SEED_REVIEWER_PASSWORD }}
+      SEED_SALES_PASSWORD: ${{ secrets.SEED_SALES_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,4 +77,5 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run migration:run
+      - run: npm run seed
       - run: npm run test:e2e
