@@ -43,7 +43,7 @@ describe('ApplicationsRepository.mutateLocked', () => {
       where: { id: 'app-1', createdBy: { id: 'user-1' } },
       lock: { mode: 'pessimistic_write' },
     });
-    expect(mutate).toHaveBeenCalledWith(app);
+    expect(mutate).toHaveBeenCalledWith(app, manager);
     expect(manager.save).toHaveBeenCalledWith(app);
     expect(manager.findOne).toHaveBeenNthCalledWith(3, MerchantApplication, {
       where: { id: 'app-1' },

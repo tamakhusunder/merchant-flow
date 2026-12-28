@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -16,6 +17,7 @@ export enum RiskReviewStatus {
 }
 
 @Entity('risk_reviews')
+@Index('idx_risk_reviews_status_created_at', ['status', 'createdAt'])
 @Unique('uq_risk_reviews_application_version', [
   'application',
   'submissionVersion',
