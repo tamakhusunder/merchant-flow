@@ -129,6 +129,18 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Asynchronous risk review (Phase 3)
+
+Submitting an application increments `submissionVersion` and inserts a `PENDING` `risk_reviews` row in the same database transaction. After the transaction commits, one BullMQ job is added to the `risk-review` queue with deterministic job id `risk-${applicationId}-${submissionVersion}` and payload `{ applicationId, submissionVersion }`.
+
+- **Stub provider only:** `StubRiskProvider` (injected via the `RISK_PROVIDER` token) derives `PASSED` or `FLAGGED` deterministically from the application UUID. It makes no network call and adds no PII to the result. Replace it with a real provider that has timeouts and retry classification when a provider contract exists.
+- **Queue retries and retention:** jobs use `attempts: 3`, exponential backoff starting at 5 seconds, and keep the last 1000 completed and failed jobs. Earlier failures leave the row `PENDING`; the final failed attempt marks it `FAILED` with a sanitized error message and writes no audit row. A `PENDING -> COMPLETED` update writes exactly one `RISK_RESULT` audit row in the same transaction as the result.
+- **Idempotency:** the conditional `WHERE status = 'PENDING'` update plus the unique `(application_id, submission_version)` constraint provide replay safety; BullMQ job-id deduplication only covers retained jobs.
+- **Shortcut — no transactional outbox/reconciler:** if Redis is unavailable after commit, the submit still succeeds and the review row is marked `FAILED` best-effort with a fixed enqueue error message. Add an outbox or reconciler before relying on this under real outages.
+- **API exposure:** risk status is not included in application responses in this phase. Tests read it from `risk_reviews` for the application's current `submissionVersion`.
+
+The risk e2e suite (`test/risk-review.e2e-spec.ts`) needs Postgres and Redis running and the seeded demo users. It overrides the provider token and shortens the job backoff for tests.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
